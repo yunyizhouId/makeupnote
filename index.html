@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MakeupNote — 振替クレジット台帳 | Makeup credit ledger for private teachers</title>
+<meta name="description" content="個人講師のための振替クレジット専用台帳。欠席を10秒で記録し、振替可能回数と期限を自動計算。保護者はアプリ不要。データはブラウザ内保存。">
+<meta name="theme-color" content="#14532d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#f6f4ee;--card:#fff;--ink:#1c2420;--muted:#66706a;--line:#e3ded2;--brand:#14532d;--brand2:#1d7a44;--accent:#f2b544;--danger:#b3261e;--warn:#fff4d6;--ok:#e7f4ec;--radius:16px}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(135deg,#14532d,#1d7a44);color:#fff;padding:20px 16px 16px}
+.wrap{max-width:980px;margin:0 auto;padding:0 14px}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:12px;background:#fff;color:var(--brand);display:grid;place-items:center;font-weight:900;font-size:22px}
+h1{font-size:24px;margin:0}.tag{opacity:.92;margin:4px 0 0;font-size:14px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+select,input,textarea{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);width:100%}
+.toolbar select{width:auto}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var(--brand);color:#fff;cursor:pointer;font-weight:650}
+button.secondary{background:#eef1ee;color:var(--ink);border:1px solid var(--line)}
+button.ghost{background:transparent;color:var(--brand);padding:6px 8px}
+button.danger{background:#fdeceb;color:var(--danger)}
+button:disabled{opacity:.5;cursor:not-allowed}
+main{padding:16px 0 48px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.stat b{font-size:26px;display:block}.stat span{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:18px}.hint{color:var(--muted);font-size:13px;line-height:1.55}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.spacer{flex:1}
+.student{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:#fff}
+.student h3{margin:0;font-size:17px}.meta{color:var(--muted);font-size:13px;margin-top:2px}
+.badge{display:inline-block;padding:3px 9px;border-radius:999px;background:var(--ok);color:var(--brand);font-size:12px;font-weight:700;margin-right:6px}
+.badge.warn{background:var(--warn);color:#7a5200}.badge.gray{background:#eef1ee;color:var(--muted)}
+.credit{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px dashed var(--line);padding:9px 0;font-size:14px}
+.notice{background:var(--warn);border:1px solid #ecd28a;border-radius:12px;padding:12px;margin-bottom:14px;display:none}
+.error{background:#fdeceb;border-color:#f2b8b5}
+details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--brand)}
+footer{color:var(--muted);font-size:13px;line-height:1.7;padding-bottom:36px}
+a{color:var(--brand2)}
+@media(max-width:680px){.stats{grid-template-columns:1fr 1fr}.grid,.grid3{grid-template-columns:1fr}h1{font-size:21px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="brand"><div class="logo" aria-hidden="true">↻</div><div><h1>MakeupNote</h1><p class="tag" id="tagline"></p></div></div>
+<div class="toolbar">
+<select id="lang" aria-label="Language">
+<option value="ja">日本語</option><option value="en">English</option><option value="pt">Português (BR)</option><option value="es">Español</option><option value="hi">हिन्दी</option>
+</select>
+<button class="secondary" id="sampleBtn"></button>
+<button class="secondary" id="exportBtn"></button>
+<button class="secondary" id="importBtn"></button>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+</div>
+</div></header>
+<main class="wrap">
+<div class="notice" id="notice" role="alert"></div>
+<section class="stats" id="stats"></section>
+
+<section class="card">
+<h2 id="absenceTitle"></h2>
+<p class="hint" id="absenceHint"></p>
+<div class="grid3">
+<div><label id="lStudent"></label><select id="absStudent"></select></div>
+<div><label id="lDate"></label><input type="date" id="absDate"></div>
+<div><label id="lReason"></label><select id="absReason">
+<option value="student_notice"></option><option value="teacher_cancel"></option><option value="student_late"></option>
+</select></div>
+</div>
+<div class="row" style="margin-top:12px"><button id="recordAbsence"></button><span class="hint" id="policySummary"></span></div>
+</section>
+
+<section class="card">
+<div class="row"><h2 id="studentsTitle" style="margin:0"></h2><span class="spacer"></span><span class="hint" id="freeInfo"></span></div>
+<div class="grid" style="margin:12px 0">
+<input id="search" type="search">
+<select id="filter"><option value="all"></option><option value="open"></option><option value="expiring"></option><option value="unpaid"></option></select>
+</div>
+<div id="studentList"></div>
+<details id="addBox"><summary id="addStudentTitle"></summary>
+<div class="grid" style="margin-top:12px">
+<div><label id="lName"></label><input id="newName" autocomplete="off"></div>
+<div><label id="lSubject"></label><input id="newSubject" autocomplete="off"></div>
+<div><label id="lFee"></label><input id="newFee" type="number" min="0" step="any" inputmode="decimal"></div>
+<div><label id="lContact"></label><input id="newContact" autocomplete="off"></div>
+</div>
+<div class="row" style="margin-top:12px"><button id="addStudent"></button></div>
+</details>
+</section>
+
+<section class="card">
+<h2 id="policyTitle"></h2>
+<div class="grid3">
+<div><label id="lNotice"></label><input id="polNotice" type="number" min="0" max="336"></div>
+<div><label id="lExpiry"></label><select id="polExpiry"><option value="14">14</option><option value="30">30</option><option value="45">45</option><option value="60">60</option><option value="90">90</option><option value="0">∞</option></select></div>
+<div><label id="lCap"></label><select id="polCap"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="0">∞</option></select></div>
+</div>
+<p class="hint" id="policyHint"></p>
+</section>
+
+<section class="card">
+<h2 id="proTitle"></h2>
+<p class="hint" id="proHint"></p>
+<div class="row">
+<input id="licenseKey" style="flex:1;min-width:220px" autocomplete="off">
+<button id="activate"></button>
+<a id="buyLink" href="#" target="_blank" rel="noopener"><button type="button" class="secondary" id="buyBtn"></button></a>
+<button class="secondary" id="csvBtn"></button>
+</div>
+<p class="hint" id="proStatus"></p>
+</section>
+</main>
+<footer class="wrap" id="footer"></footer>
+
+<script>
+"use strict";
+const CONFIG={
+  polarOrganizationId:"892166d6-4334-4f30-aa8c-cae260cc3d3a",
+  polarBenefitId:"ea4f5b96-2f98-489a-b3d2-209b221de61d",
+  polarPurchaseUrl:"https://buy.polar.sh/polar_cl_SU1FSGkqVpSABN1lEliqSQKNjrtIUdkqlTgIg2szjx3",
+  freeStudentLimit:10
+};
+const I18N={
+ja:{tag:"振替クレジットだけを、10秒で記録する台帳",sample:"サンプルを入れる",export:"バックアップ書き出し",import:"読み込み",absence:"欠席・休講を記録",absenceHint:"総合教室管理ではありません。欠席→振替可能回数→期限切れだけを正確に数えます。保護者はアプリ不要です。",student:"生徒",date:"レッスン日",reason:"理由",rNotice:"生徒都合（事前連絡あり）→ 振替1回",rTeacher:"講師都合・休講 → 振替1回（上限に数えない）",rLate:"生徒都合（直前・無断）→ 振替なし",record:"記録する",students:"生徒と振替残数",search:"名前・科目で検索",fAll:"全員",fOpen:"振替が残っている",fExpiring:"7日以内に期限切れ",fUnpaid:"今月未払い",addStudent:"生徒を追加",name:"名前（ニックネーム可）",subject:"科目・クラス",fee:"月謝（任意）",contact:"連絡先メモ（任意）",add:"追加",policy:"あなたの振替ルール",noticeH:"事前連絡の期限（時間）",expiryD:"振替の有効期限（日）",capM:"生徒都合の月上限（回）",policyHint:"ルールは既存の振替には遡って適用されません。講師都合の振替は月上限に数えません。",pro:"MakeupNote Pro（買い切り）",proHint:"無料は生徒10人まで。Proで生徒無制限＋CSV書き出し。ライセンスキーはこのブラウザにだけ保存します。",activate:"有効化",buy:"Proを購入",csv:"CSV書き出し（Pro）",open:"振替残",expiring:"期限間近",unpaid:"今月未払い",paid:"今月支払済み",markPaid:"支払済みにする",markUnpaid:"未払いに戻す",use:"振替を実施",void:"取り消し",copyMsg:"保護者への文面をコピー",del:"削除",issued:"発生",expires:"期限",usedOn:"実施",noExpiry:"期限なし",expired:"期限切れ",teacher:"講師都合",studentCause:"生徒都合",empty:"まだ生徒がいません。サンプルを入れるか、生徒を追加してください。",free:"無料枠",proOn:"Pro有効：生徒無制限・CSV可",proOff:"無料版：生徒10人まで",limit:"無料枠の10人に達しています。Proで無制限になります。",saved:"保存しました",saveFail:"保存に失敗しました。ブラウザの空き容量を確認し、バックアップを書き出してください。",capWarn:"今月の生徒都合振替が上限に達しています。それでも記録しますか？",copied:"文面をコピーしました",copyFail:"コピーできませんでした。文面を表示します。",invalidLicense:"ライセンスキーを確認できませんでした。",licenseOk:"Proを有効化しました。",licenseUnavailable:"確認サーバーに接続できませんでした。通信を確認して再度お試しください。",confirmDelete:"この生徒と振替記録を削除しますか？",importOk:"読み込みました。",importBad:"読み込めないファイルです。",sampleName:"サンプル：あおい",sampleName2:"サンプル：れん",footer:"データはこのブラウザ内に保存され、サーバーへ送信されません（ライセンス確認と訪問数計測を除く）。ブラウザのデータ削除で消えるため、定期的にバックアップを書き出してください。決済・自動送信・成績保証は行いません。",msg:(n,c,e)=>`こんにちは。${n}さんの振替レッスンは残り${c}回です。${e?`いちばん近い期限は${e}です。`:""}ご都合のよい日時を教えてください。`,statStudents:"生徒",statOpen:"振替残（合計）",statExpiring:"7日以内に期限切れ",statUnpaid:"今月未払い"},
+en:{tag:"A 10-second ledger for makeup credits only",sample:"Add sample data",export:"Export backup",import:"Import",absence:"Record an absence or cancellation",absenceHint:"Not full studio management. It counts only absence → makeup credit → expiry, exactly. Parents need no app.",student:"Student",date:"Lesson date",reason:"Reason",rNotice:"Student, with notice → 1 makeup credit",rTeacher:"Teacher cancelled → 1 credit (not counted in cap)",rLate:"Student, late / no-show → no credit",record:"Record",students:"Students & makeup balance",search:"Search name or subject",fAll:"Everyone",fOpen:"Has open credits",fExpiring:"Expiring within 7 days",fUnpaid:"Unpaid this month",addStudent:"Add a student",name:"Name (nickname OK)",subject:"Subject / class",fee:"Monthly fee (optional)",contact:"Contact note (optional)",add:"Add",policy:"Your makeup policy",noticeH:"Notice required (hours)",expiryD:"Credit valid for (days)",capM:"Student-cause cap per month",policyHint:"Policy changes do not rewrite existing credits. Teacher-cancelled credits never count toward the monthly cap.",pro:"MakeupNote Pro (one-time)",proHint:"Free for up to 10 students. Pro unlocks unlimited students + CSV export. Your license key stays in this browser.",activate:"Activate",buy:"Buy Pro",csv:"Export CSV (Pro)",open:"makeups left",expiring:"expiring soon",unpaid:"unpaid this month",paid:"paid this month",markPaid:"Mark paid",markUnpaid:"Mark unpaid",use:"Use makeup",void:"Void",copyMsg:"Copy message for parent",del:"Delete",issued:"Issued",expires:"Expires",usedOn:"Used",noExpiry:"no expiry",expired:"expired",teacher:"teacher-cancelled",studentCause:"student absence",empty:"No students yet. Add sample data or add a student.",free:"Free plan",proOn:"Pro active: unlimited students + CSV",proOff:"Free: up to 10 students",limit:"You have reached the free limit of 10 students. Pro makes it unlimited.",saved:"Saved",saveFail:"Could not save. Check browser storage and export a backup.",capWarn:"This student already reached this month's student-cause makeup cap. Record anyway?",copied:"Message copied",copyFail:"Copy failed. Showing the message instead.",invalidLicense:"That license key could not be verified.",licenseOk:"Pro activated.",licenseUnavailable:"Could not reach the license server. Check your connection and try again.",confirmDelete:"Delete this student and all their credit records?",importOk:"Imported.",importBad:"That file could not be imported.",sampleName:"Sample: Mia",sampleName2:"Sample: Leo",footer:"Your data stays in this browser and is not sent to a server (except license validation and visit counting). Clearing browser data deletes it, so export a backup regularly. No payments, no automatic messages, no grade guarantees.",msg:(n,c,e)=>`Hello. ${n} has ${c} makeup lesson${c===1?"":"s"} remaining. ${e?`The earliest expiry is ${e}. `:""}Please let me know a time that works for you.`,statStudents:"Students",statOpen:"Open makeup credits",statExpiring:"Expiring in 7 days",statUnpaid:"Unpaid this month"},
+pt:{tag:"Um registro de 10 segundos só para créditos de reposição",sample:"Adicionar exemplo",export:"Exportar backup",import:"Importar",absence:"Registrar falta ou cancelamento",absenceHint:"Não é gestão completa da escola. Conta só falta → crédito de reposição → validade, com precisão. Os pais não precisam de aplicativo.",student:"Aluno",date:"Data da aula",reason:"Motivo",rNotice:"Aluno, avisou antes → 1 crédito",rTeacher:"Você cancelou → 1 crédito (fora do teto)",rLate:"Aluno, em cima da hora / sem avisar → sem crédito",record:"Registrar",students:"Alunos e saldo de reposições",search:"Buscar nome ou matéria",fAll:"Todos",fOpen:"Com crédito aberto",fExpiring:"Vence em até 7 dias",fUnpaid:"Não pagou este mês",addStudent:"Adicionar aluno",name:"Nome (apelido pode)",subject:"Matéria / turma",fee:"Mensalidade (opcional)",contact:"Contato (opcional)",add:"Adicionar",policy:"Sua regra de reposição",noticeH:"Aviso mínimo (horas)",expiryD:"Validade do crédito (dias)",capM:"Teto mensal por falta do aluno",policyHint:"Mudar a regra não altera créditos já criados. Crédito por cancelamento seu nunca entra no teto mensal.",pro:"MakeupNote Pro (pagamento único)",proHint:"Grátis até 10 alunos. O Pro libera alunos ilimitados + CSV. A chave fica só neste navegador.",activate:"Ativar",buy:"Comprar Pro",csv:"Exportar CSV (Pro)",open:"reposições restantes",expiring:"vencendo",unpaid:"não pagou este mês",paid:"pagou este mês",markPaid:"Marcar pago",markUnpaid:"Marcar não pago",use:"Usar reposição",void:"Anular",copyMsg:"Copiar mensagem para a família",del:"Excluir",issued:"Criado",expires:"Vence",usedOn:"Usado",noExpiry:"sem validade",expired:"vencido",teacher:"cancelamento seu",studentCause:"falta do aluno",empty:"Ainda não há alunos. Adicione o exemplo ou um aluno.",free:"Plano grátis",proOn:"Pro ativo: alunos ilimitados + CSV",proOff:"Grátis: até 10 alunos",limit:"Você atingiu o limite grátis de 10 alunos. O Pro libera ilimitado.",saved:"Salvo",saveFail:"Não foi possível salvar. Verifique o armazenamento e exporte um backup.",capWarn:"Este aluno já atingiu o teto mensal de reposições por falta. Registrar mesmo assim?",copied:"Mensagem copiada",copyFail:"Não foi possível copiar. Mostrando a mensagem.",invalidLicense:"Não foi possível validar essa chave.",licenseOk:"Pro ativado.",licenseUnavailable:"Sem conexão com o servidor de licenças. Tente de novo.",confirmDelete:"Excluir este aluno e todos os créditos?",importOk:"Importado.",importBad:"Arquivo inválido.",sampleName:"Exemplo: Ana",sampleName2:"Exemplo: Pedro",footer:"Seus dados ficam neste navegador e não são enviados a servidor (exceto validação da licença e contagem de visitas). Limpar os dados do navegador apaga tudo: exporte backup com frequência. Sem cobrança, sem envio automático, sem garantia de notas.",msg:(n,c,e)=>`Olá. ${n} tem ${c} reposição(ões) restante(s). ${e?`O vencimento mais próximo é ${e}. `:""}Me diga um horário que funcione para vocês.`,statStudents:"Alunos",statOpen:"Créditos abertos",statExpiring:"Vencem em 7 dias",statUnpaid:"Não pagaram este mês"},
+es:{tag:"Un registro de 10 segundos solo para créditos de reposición",sample:"Añadir ejemplo",export:"Exportar copia",import:"Importar",absence:"Registrar falta o cancelación",absenceHint:"No es gestión completa de academia. Cuenta solo falta → crédito de reposición → vencimiento, con exactitud. Las familias no necesitan app.",student:"Alumno",date:"Fecha de la clase",reason:"Motivo",rNotice:"Alumno, avisó antes → 1 crédito",rTeacher:"Cancelaste tú → 1 crédito (fuera del tope)",rLate:"Alumno, tarde / sin avisar → sin crédito",record:"Registrar",students:"Alumnos y saldo de reposiciones",search:"Buscar nombre o materia",fAll:"Todos",fOpen:"Con crédito abierto",fExpiring:"Vence en 7 días",fUnpaid:"Sin pagar este mes",addStudent:"Añadir alumno",name:"Nombre (apodo vale)",subject:"Materia / clase",fee:"Cuota mensual (opcional)",contact:"Contacto (opcional)",add:"Añadir",policy:"Tu regla de reposición",noticeH:"Aviso mínimo (horas)",expiryD:"Validez del crédito (días)",capM:"Tope mensual por falta del alumno",policyHint:"Cambiar la regla no altera créditos ya creados. El crédito por tu cancelación nunca cuenta en el tope.",pro:"MakeupNote Pro (pago único)",proHint:"Gratis hasta 10 alumnos. Pro libera alumnos ilimitados + CSV. La clave queda solo en este navegador.",activate:"Activar",buy:"Comprar Pro",csv:"Exportar CSV (Pro)",open:"reposiciones restantes",expiring:"por vencer",unpaid:"sin pagar este mes",paid:"pagado este mes",markPaid:"Marcar pagado",markUnpaid:"Marcar sin pagar",use:"Usar reposición",void:"Anular",copyMsg:"Copiar mensaje para la familia",del:"Eliminar",issued:"Creado",expires:"Vence",usedOn:"Usado",noExpiry:"sin vencimiento",expired:"vencido",teacher:"tu cancelación",studentCause:"falta del alumno",empty:"Aún no hay alumnos. Añade el ejemplo o un alumno.",free:"Plan gratis",proOn:"Pro activo: alumnos ilimitados + CSV",proOff:"Gratis: hasta 10 alumnos",limit:"Llegaste al límite gratis de 10 alumnos. Pro lo hace ilimitado.",saved:"Guardado",saveFail:"No se pudo guardar. Revisa el almacenamiento y exporta una copia.",capWarn:"Este alumno ya llegó al tope mensual de reposiciones por falta. ¿Registrar igual?",copied:"Mensaje copiado",copyFail:"No se pudo copiar. Mostrando el mensaje.",invalidLicense:"No se pudo validar esa clave.",licenseOk:"Pro activado.",licenseUnavailable:"Sin conexión con el servidor de licencias. Inténtalo de nuevo.",confirmDelete:"¿Eliminar este alumno y todos sus créditos?",importOk:"Importado.",importBad:"Archivo no válido.",sampleName:"Ejemplo: Lucía",sampleName2:"Ejemplo: Mateo",footer:"Tus datos quedan en este navegador y no se envían a un servidor (salvo validación de licencia y conteo de visitas). Borrar los datos del navegador los elimina: exporta copias con frecuencia. Sin cobros, sin envío automático, sin garantía de notas.",msg:(n,c,e)=>`Hola. A ${n} le quedan ${c} reposición(es). ${e?`El vencimiento más cercano es ${e}. `:""}Dime un horario que les venga bien.`,statStudents:"Alumnos",statOpen:"Créditos abiertos",statExpiring:"Vencen en 7 días",statUnpaid:"Sin pagar este mes"},
+hi:{tag:"केवल मेकअप क्रेडिट के लिए 10-सेकंड की पंजी",sample:"उदाहरण जोड़ें",export:"बैकअप निर्यात",import:"आयात",absence:"अनुपस्थिति या रद्दीकरण दर्ज करें",absenceHint:"यह पूरा स्टूडियो प्रबंधन नहीं है। यह केवल अनुपस्थिति → मेकअप क्रेडिट → समाप्ति सही-सही गिनता है। अभिभावकों को ऐप नहीं चाहिए।",student:"छात्र",date:"पाठ की तारीख",reason:"कारण",rNotice:"छात्र, पहले सूचना दी → 1 क्रेडिट",rTeacher:"शिक्षक ने रद्द किया → 1 क्रेडिट (सीमा में नहीं)",rLate:"छात्र, देर से / बिना सूचना → क्रेडिट नहीं",record:"दर्ज करें",students:"छात्र और मेकअप शेष",search:"नाम या विषय खोजें",fAll:"सभी",fOpen:"खुले क्रेडिट हैं",fExpiring:"7 दिन में समाप्त",fUnpaid:"इस महीने भुगतान बाकी",addStudent:"छात्र जोड़ें",name:"नाम (उपनाम चलेगा)",subject:"विषय / कक्षा",fee:"मासिक शुल्क (वैकल्पिक)",contact:"संपर्क नोट (वैकल्पिक)",add:"जोड़ें",policy:"आपका मेकअप नियम",noticeH:"आवश्यक पूर्व सूचना (घंटे)",expiryD:"क्रेडिट वैधता (दिन)",capM:"छात्र-कारण मासिक सीमा",policyHint:"नियम बदलने से पुराने क्रेडिट नहीं बदलते। शिक्षक-रद्दीकरण का क्रेडिट मासिक सीमा में कभी नहीं गिना जाता।",pro:"MakeupNote Pro (एकमुश्त)",proHint:"10 छात्रों तक मुफ़्त। Pro से असीमित छात्र + CSV। लाइसेंस कुंजी केवल इस ब्राउज़र में रहती है।",activate:"सक्रिय करें",buy:"Pro खरीदें",csv:"CSV निर्यात (Pro)",open:"मेकअप शेष",expiring:"जल्द समाप्त",unpaid:"इस महीने भुगतान बाकी",paid:"इस महीने भुगतान हो गया",markPaid:"भुगतान दर्ज करें",markUnpaid:"बाकी करें",use:"मेकअप उपयोग करें",void:"रद्द करें",copyMsg:"अभिभावक के लिए संदेश कॉपी करें",del:"हटाएँ",issued:"जारी",expires:"समाप्ति",usedOn:"उपयोग",noExpiry:"समाप्ति नहीं",expired:"समाप्त",teacher:"शिक्षक ने रद्द किया",studentCause:"छात्र अनुपस्थिति",empty:"अभी कोई छात्र नहीं है। उदाहरण जोड़ें या छात्र जोड़ें।",free:"मुफ़्त योजना",proOn:"Pro सक्रिय: असीमित छात्र + CSV",proOff:"मुफ़्त: 10 छात्रों तक",limit:"मुफ़्त सीमा 10 छात्र पूरी हो गई है। Pro से असीमित होगा।",saved:"सहेजा गया",saveFail:"सहेज नहीं सका। ब्राउज़र स्टोरेज जाँचें और बैकअप निर्यात करें।",capWarn:"इस छात्र की इस महीने की छात्र-कारण सीमा पूरी हो चुकी है। फिर भी दर्ज करें?",copied:"संदेश कॉपी हुआ",copyFail:"कॉपी नहीं हुआ। संदेश दिखा रहे हैं।",invalidLicense:"यह लाइसेंस कुंजी सत्यापित नहीं हुई।",licenseOk:"Pro सक्रिय हुआ।",licenseUnavailable:"लाइसेंस सर्वर से संपर्क नहीं हुआ। फिर प्रयास करें।",confirmDelete:"इस छात्र और सभी क्रेडिट रिकॉर्ड हटाएँ?",importOk:"आयात हो गया।",importBad:"यह फ़ाइल आयात नहीं हो सकी।",sampleName:"उदाहरण: Aarav",sampleName2:"उदाहरण: Meera",footer:"आपका डेटा इस ब्राउज़र में रहता है और सर्वर पर नहीं भेजा जाता (लाइसेंस सत्यापन और विज़िट गिनती छोड़कर)। ब्राउज़र डेटा साफ़ करने से यह मिट जाएगा, इसलिए नियमित बैकअप निर्यात करें। कोई भुगतान, स्वचालित संदेश या अंकों की गारंटी नहीं।",msg:(n,c,e)=>`नमस्ते। ${n} के ${c} मेकअप पाठ शेष हैं। ${e?`सबसे निकट समाप्ति ${e} है। `:""}कृपया सुविधाजनक समय बताएँ।`,statStudents:"छात्र",statOpen:"खुले मेकअप क्रेडिट",statExpiring:"7 दिन में समाप्त",statUnpaid:"इस महीने भुगतान बाकी"}
+};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,9);
+const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const addDays=(s,n)=>{const d=new Date(s+"T12:00:00");d.setDate(d.getDate()+n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const monthKey=()=>todayStr().slice(0,7);
+let state=load();
+function defaults(){return{lang:(navigator.language||"en").slice(0,2),students:[],credits:[],absences:[],policy:{noticeHours:24,expiryDays:30,monthlyCap:2},licenseKey:"",licenseValidatedAt:""}}
+function load(){try{const raw=localStorage.getItem("makeupnote_v1");if(!raw)return defaults();const d=Object.assign(defaults(),JSON.parse(raw));if(!I18N[d.lang])d.lang="en";return d}catch(e){return defaults()}}
+function save(){try{localStorage.setItem("makeupnote_v1",JSON.stringify(state));return true}catch(e){showNotice(t().saveFail,true);return false}}
+function t(){return I18N[state.lang]||I18N.en}
+function isPro(){if(!state.licenseKey)return false;if(!state.licenseValidatedAt)return false;const age=Date.now()-new Date(state.licenseValidatedAt).getTime();return age>=0&&age<=7*864e5}
+function creditStatus(c){if(c.status!=="open")return c.status;if(c.expiresOn&&c.expiresOn<todayStr())return"expired";return"open"}
+function openCredits(sid){return state.credits.filter(c=>c.studentId===sid&&creditStatus(c)==="open").sort((a,b)=>(a.expiresOn||"9999").localeCompare(b.expiresOn||"9999"))}
+function expiringSoon(sid){const limit=addDays(todayStr(),7);return openCredits(sid).filter(c=>c.expiresOn&&c.expiresOn<=limit)}
+function fmtDate(s){if(!s)return"";try{return new Intl.DateTimeFormat(state.lang==="pt"?"pt-BR":state.lang,{year:"numeric",month:"short",day:"numeric"}).format(new Date(s+"T12:00:00"))}catch(e){return s}}
+function showNotice(msg,isError){const n=$("notice");n.textContent=msg;n.className="notice"+(isError?" error":"");n.style.display="block";clearTimeout(showNotice._t);showNotice._t=setTimeout(()=>n.style.display="none",6000)}
+function render(){
+ const x=t();document.documentElement.lang=state.lang==="pt"?"pt-BR":state.lang;
+ $("lang").value=state.lang;$("tagline").textContent=x.tag;$("sampleBtn").textContent=x.sample;$("exportBtn").textContent=x.export;$("importBtn").textContent=x.import;
+ $("absenceTitle").textContent=x.absence;$("absenceHint").textContent=x.absenceHint;$("lStudent").textContent=x.student;$("lDate").textContent=x.date;$("lReason").textContent=x.reason;
+ $("absReason").options[0].text=x.rNotice;$("absReason").options[1].text=x.rTeacher;$("absReason").options[2].text=x.rLate;$("recordAbsence").textContent=x.record;
+ if(!$("absDate").value)$("absDate").value=todayStr();
+ $("studentsTitle").textContent=x.students;$("search").placeholder=x.search;
+ $("filter").options[0].text=x.fAll;$("filter").options[1].text=x.fOpen;$("filter").options[2].text=x.fExpiring;$("filter").options[3].text=x.fUnpaid;
+ $("addStudentTitle").textContent=x.addStudent;$("lName").textContent=x.name;$("lSubject").textContent=x.subject;$("lFee").textContent=x.fee;$("lContact").textContent=x.contact;$("addStudent").textContent=x.add;
+ $("policyTitle").textContent=x.policy;$("lNotice").textContent=x.noticeH;$("lExpiry").textContent=x.expiryD;$("lCap").textContent=x.capM;$("policyHint").textContent=x.policyHint;
+ $("polNotice").value=state.policy.noticeHours;$("polExpiry").value=String(state.policy.expiryDays);$("polCap").value=String(state.policy.monthlyCap);
+ $("policySummary").textContent=`${x.noticeH}: ${state.policy.noticeHours} · ${x.expiryD}: ${state.policy.expiryDays||"∞"} · ${x.capM}: ${state.policy.monthlyCap||"∞"}`;
+ $("proTitle").textContent=x.pro;$("proHint").textContent=x.proHint;$("activate").textContent=x.activate;$("buyBtn").textContent=x.buy;$("csvBtn").textContent=x.csv;
+ $("buyLink").href=CONFIG.polarPurchaseUrl.startsWith("http")?CONFIG.polarPurchaseUrl:"#";
+ $("proStatus").textContent=isPro()?x.proOn:x.proOff;
+ $("freeInfo").textContent=isPro()?x.proOn:`${x.free}: ${state.students.length}/${CONFIG.freeStudentLimit}`;
+ $("footer").textContent=x.footer;
+ // absence student select (keep selection)
+ const prev=$("absStudent").value;
+ $("absStudent").innerHTML=state.students.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
+ if(state.students.some(s=>s.id===prev))$("absStudent").value=prev;
+ // stats
+ const totalOpen=state.students.reduce((a,s)=>a+openCredits(s.id).length,0);
+ const totalExp=state.students.reduce((a,s)=>a+expiringSoon(s.id).length,0);
+ const unpaid=state.students.filter(s=>s.fee&&!(s.paidMonths||[]).includes(monthKey())).length;
+ $("stats").innerHTML=[[x.statStudents,state.students.length],[x.statOpen,totalOpen],[x.statExpiring,totalExp],[x.statUnpaid,unpaid]].map(([l,v])=>`<div class="stat"><b>${v}</b><span>${esc(l)}</span></div>`).join("");
+ // list
+ const q=$("search").value.trim().toLowerCase(),f=$("filter").value;
+ let list=state.students.filter(s=>{
+   if(q&&!(s.name+" "+(s.subject||"")).toLowerCase().includes(q))return false;
+   if(f==="open"&&openCredits(s.id).length===0)return false;
+   if(f==="expiring"&&expiringSoon(s.id).length===0)return false;
+   if(f==="unpaid"&&!(s.fee&&!(s.paidMonths||[]).includes(monthKey())))return false;
+   return true;
+ }).sort((a,b)=>{const ea=openCredits(a.id)[0]?.expiresOn||"9999",eb=openCredits(b.id)[0]?.expiresOn||"9999";return ea.localeCompare(eb)||a.name.localeCompare(b.name)});
+ if(state.students.length===0){$("studentList").innerHTML=`<p class="hint">${esc(x.empty)}</p>`;return}
+ $("studentList").innerHTML=list.map(s=>{
+   const open=openCredits(s.id),exp=expiringSoon(s.id);
+   const paid=(s.paidMonths||[]).includes(monthKey());
+   const credits=state.credits.filter(c=>c.studentId===s.id).sort((a,b)=>b.issuedOn.localeCompare(a.issuedOn));
+   return `<article class="student">
+   <div class="row"><div><h3>${esc(s.name)}</h3><div class="meta">${esc(s.subject||"")}${s.contact?" · "+esc(s.contact):""}${s.fee?" · "+esc(s.fee):""}</div></div><span class="spacer"></span>
+   <span class="badge">${open.length} ${esc(x.open)}</span>${exp.length?`<span class="badge warn">${exp.length} ${esc(x.expiring)}</span>`:""}
+   ${s.fee?`<span class="badge ${paid?"":"warn"}">${esc(paid?x.paid:x.unpaid)}</span>`:""}</div>
+   <div class="row" style="margin-top:10px">
+   ${s.fee?`<button class="secondary" data-act="pay" data-id="${esc(s.id)}">${esc(paid?x.markUnpaid:x.markPaid)}</button>`:""}
+   <button class="secondary" data-act="copy" data-id="${esc(s.id)}">${esc(x.copyMsg)}</button>
+   <button class="danger" data-act="del" data-id="${esc(s.id)}">${esc(x.del)}</button></div>
+   ${credits.map(c=>{const st=creditStatus(c);return `<div class="credit"><span class="badge ${st==="open"?"":"gray"}">${esc(st==="open"?(c.cause==="teacher"?x.teacher:x.studentCause):st==="used"?x.usedOn+" "+fmtDate(c.usedOn):st==="expired"?x.expired:x.void)}</span>
+   <span>${esc(x.issued)} ${fmtDate(c.issuedOn)} · ${c.expiresOn?esc(x.expires)+" "+fmtDate(c.expiresOn):esc(x.noExpiry)}</span><span class="spacer"></span>
+   ${st==="open"?`<button data-act="use" data-id="${esc(c.id)}">${esc(x.use)}</button><button class="ghost" data-act="void" data-id="${esc(c.id)}">${esc(x.void)}</button>`:""}</div>`}).join("")}
+   </article>`}).join("");
+}
+$("lang").addEventListener("change",e=>{state.lang=e.target.value;save();render()});
+$("search").addEventListener("input",render);$("filter").addEventListener("change",render);
+$("addStudent").addEventListener("click",()=>{
+ const name=$("newName").value.trim();if(!name)return;
+ if(!isPro()&&state.students.length>=CONFIG.freeStudentLimit){showNotice(t().limit,true);return}
+ state.students.push({id:uid(),name,subject:$("newSubject").value.trim(),fee:$("newFee").value.trim(),contact:$("newContact").value.trim(),paidMonths:[]});
+ $("newName").value=$("newSubject").value=$("newFee").value=$("newContact").value="";
+ if(save())showNotice(t().saved);render();
+});
+$("recordAbsence").addEventListener("click",()=>{
+ const sid=$("absStudent").value,date=$("absDate").value||todayStr(),reason=$("absReason").value;
+ if(!sid){showNotice(t().empty,true);return}
+ if(reason==="student_notice"&&state.policy.monthlyCap>0){
+   const mk=date.slice(0,7);
+   const count=state.credits.filter(c=>c.studentId===sid&&c.cause==="student"&&c.issuedOn.slice(0,7)===mk&&c.status!=="void").length;
+   if(count>=state.policy.monthlyCap&&!confirm(t().capWarn))return;
+ }
+ state.absences.push({id:uid(),studentId:sid,date,reason});
+ if(reason!=="student_late"){
+   state.credits.push({id:uid(),studentId:sid,cause:reason==="teacher_cancel"?"teacher":"student",issuedOn:date,expiresOn:state.policy.expiryDays>0?addDays(date,state.policy.expiryDays):"",status:"open",usedOn:""});
+ }
+ if(save())showNotice(t().saved);render();
+});
+$("studentList").addEventListener("click",async e=>{
+ const btn=e.target.closest("button[data-act]");if(!btn)return;
+ const act=btn.dataset.act,id=btn.dataset.id;
+ if(act==="pay"){const s=state.students.find(v=>v.id===id);s.paidMonths=s.paidMonths||[];const mk=monthKey();s.paidMonths=s.paidMonths.includes(mk)?s.paidMonths.filter(m=>m!==mk):[...s.paidMonths,mk];save();render()}
+ if(act==="del"){if(!confirm(t().confirmDelete))return;state.students=state.students.filter(v=>v.id!==id);state.credits=state.credits.filter(v=>v.studentId!==id);state.absences=state.absences.filter(v=>v.studentId!==id);save();render()}
+ if(act==="use"){const c=state.credits.find(v=>v.id===id);c.status="used";c.usedOn=todayStr();save();render()}
+ if(act==="void"){const c=state.credits.find(v=>v.id===id);c.status="void";save();render()}
+ if(act==="copy"){const s=state.students.find(v=>v.id===id);const open=openCredits(id);const msg=t().msg(s.name,open.length,open[0]?.expiresOn?fmtDate(open[0].expiresOn):"");
+   try{await navigator.clipboard.writeText(msg);showNotice(t().copied)}catch(err){showNotice(t().copyFail,true);prompt(t().copyMsg,msg)}}
+});
+for(const [id,key] of [["polNotice","noticeHours"],["polExpiry","expiryDays"],["polCap","monthlyCap"]]){
+ $(id).addEventListener("change",e=>{state.policy[key]=Math.max(0,parseInt(e.target.value,10)||0);save();render()});
+}
+$("sampleBtn").addEventListener("click",()=>{
+ const x=t();const a={id:uid(),name:x.sampleName,subject:"Piano",fee:"",contact:"",paidMonths:[]};
+ const b={id:uid(),name:x.sampleName2,subject:"English",fee:"",contact:"",paidMonths:[]};
+ state.students.push(a,b);
+ state.credits.push({id:uid(),studentId:a.id,cause:"student",issuedOn:addDays(todayStr(),-20),expiresOn:addDays(todayStr(),5),status:"open",usedOn:""});
+ state.credits.push({id:uid(),studentId:b.id,cause:"teacher",issuedOn:addDays(todayStr(),-3),expiresOn:addDays(todayStr(),27),status:"open",usedOn:""});
+ save();render();
+});
+function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+$("exportBtn").addEventListener("click",()=>download("makeupnote-backup-"+todayStr()+".json",JSON.stringify({app:"makeupnote",version:1,exportedAt:new Date().toISOString(),students:state.students,credits:state.credits,absences:state.absences,policy:state.policy},null,2),"application/json"));
+$("importBtn").addEventListener("click",()=>$("importFile").click());
+$("importFile").addEventListener("change",async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{const d=JSON.parse(await file.text());
+   if(d.app!=="makeupnote"||!Array.isArray(d.students)||!Array.isArray(d.credits))throw new Error("bad");
+   state.students=d.students;state.credits=d.credits;state.absences=Array.isArray(d.absences)?d.absences:[];
+   if(d.policy)state.policy=Object.assign(state.policy,d.policy);
+   save();showNotice(t().importOk);render();
+ }catch(err){showNotice(t().importBad,true)}
+ e.target.value="";
+});
+const csvCell=v=>{let s=String(v??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+$("csvBtn").addEventListener("click",()=>{
+ if(!isPro()){showNotice(t().limit,true);return}
+ const rows=[["student","subject","cause","issued_on","expires_on","status","used_on"]];
+ for(const c of state.credits){const s=state.students.find(v=>v.id===c.studentId);rows.push([s?.name||"",s?.subject||"",c.cause,c.issuedOn,c.expiresOn,creditStatus(c),c.usedOn])}
+ download("makeupnote-credits-"+todayStr()+".csv","\ufeff"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n"),"text/csv");
+});
+async function validateLicense(key){
+ if(!CONFIG.polarBenefitId||CONFIG.polarBenefitId.startsWith("__"))return"unavailable";
+ try{
+  const res=await fetch("https://api.polar.sh/v1/customer-portal/license-keys/validate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:key.trim(),organization_id:CONFIG.polarOrganizationId,benefit_id:CONFIG.polarBenefitId})});
+  if(!res.ok)return[400,401,403,404,422].includes(res.status)?"invalid":"unavailable";
+  const d=await res.json();return d&&d.status==="granted"?"granted":"invalid";
+ }catch(e){return"unavailable"}
+}
+$("activate").addEventListener("click",async()=>{
+ const key=$("licenseKey").value.trim();if(!key)return;
+ const r=await validateLicense(key);
+ if(r==="granted"){state.licenseKey=key;state.licenseValidatedAt=new Date().toISOString();save();showNotice(t().licenseOk);render()}
+ else showNotice(r==="invalid"?t().invalidLicense:t().licenseUnavailable,true);
+});
+(async()=>{ // revalidate stored license in background; 7-day offline grace
+ if(state.licenseKey){const r=await validateLicense(state.licenseKey);
+  if(r==="granted"){state.licenseValidatedAt=new Date().toISOString();save()}
+  else if(r==="invalid"){state.licenseKey="";state.licenseValidatedAt="";save()}
+  render();}
+})();
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+render();
+</script>
+<!--ANALYTICS-->
+</body>
+</html>
