@@ -17,8 +17,8 @@ header{background:linear-gradient(135deg,#14532d,#1d7a44);color:#fff;padding:20p
 h1{font-size:24px;margin:0}.tag{opacity:.92;margin:4px 0 0;font-size:14px}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 select,input,textarea{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);width:100%}
-.toolbar select{width:auto}
-button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var(--brand);color:#fff;cursor:pointer;font-weight:650}
+.toolbar select{width:auto;max-width:100%}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var(--brand);color:#fff;cursor:pointer;font-weight:650;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35;text-align:center}
 button.secondary{background:#eef1ee;color:var(--ink);border:1px solid var(--line)}
 button.ghost{background:transparent;color:var(--brand);padding:6px 8px}
 button.danger{background:#fdeceb;color:var(--danger)}
@@ -26,7 +26,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 main{padding:16px 0 48px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
-.stat b{font-size:26px;display:block}.stat span{color:var(--muted);font-size:13px}
+.stat b{font-size:26px;display:block}.stat span{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
 .card h2{margin:0 0 10px;font-size:18px}.hint{color:var(--muted);font-size:13px;line-height:1.55}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
@@ -34,7 +34,7 @@ label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.spacer{flex:1}
 .student{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:#fff}
 .student h3{margin:0;font-size:17px}.meta{color:var(--muted);font-size:13px;margin-top:2px}
-.badge{display:inline-block;padding:3px 9px;border-radius:999px;background:var(--ok);color:var(--brand);font-size:12px;font-weight:700;margin-right:6px}
+.badge{display:inline-block;max-width:100%;overflow-wrap:anywhere;padding:3px 9px;border-radius:999px;background:var(--ok);color:var(--brand);font-size:12px;font-weight:700;margin-right:6px}
 .badge.warn{background:var(--warn);color:#7a5200}.badge.gray{background:#eef1ee;color:var(--muted)}
 .credit{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px dashed var(--line);padding:9px 0;font-size:14px}
 .notice{background:var(--warn);border:1px solid #ecd28a;border-radius:12px;padding:12px;margin-bottom:14px;display:none}
